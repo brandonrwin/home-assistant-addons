@@ -1,6 +1,6 @@
 # Home Assistant add-on, installed from this repository (see ../README.md).
 name: Flubber printer agent
-version: "0.5.0"
+version: "0.6.0"
 slug: flubber_printer_agent
 description: Sends the printer's state, and its camera while someone is watching, to printer.flubber.lol
 url: https://github.com/brandonrwin/home-assistant-addons/tree/main/flubber_printer_agent
@@ -20,6 +20,9 @@ options:
   # A Home Assistant toggle, e.g. input_boolean.printer_camera: the camera runs only while it's on.
   # Empty: no switch, the camera is always allowed.
   camera_switch: ""
+  # A binary_sensor for the printer's door, "off" when closed: the camera runs only while it's
+  # closed. Open, missing or unavailable: off. Empty: no door check.
+  camera_door: ""
   # The camera is only for people given printer.flubber.lol/#watch=<this>. Empty: nobody can watch.
   watch_key: ""
   # key=entity_id, or key=entity_id@attribute,... to send those attributes too. README: the keys.
@@ -90,6 +93,7 @@ schema:
   access_code: password?
   camera_url: str?
   camera_switch: str?
+  camera_door: str?
   watch_key: password?
   entities:
     - 'match(^[a-z][a-z0-9_]{0,31}=[a-z_]+\.[a-z0-9_]+(@[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*){0,7})?$)'

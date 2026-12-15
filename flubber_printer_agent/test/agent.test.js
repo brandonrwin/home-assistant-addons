@@ -199,6 +199,75 @@ test("home assistant: the camera switch is read, missing means off, and stays pr
   ha.close();
 });
 
+function fakeHA(opts, initial) {
+  const socks = [];
+  class FakeWS { constructor() { this.out = []; socks.push(this); } send(d) { this.out.push(JSON.parse(d)); } close() {} }
+  const calls = [], states = [], logs = [];
+  const ha = new HomeAssistant({ url: "x", token: "t", entities: parseEntities(["progress=sensor.p"]), WebSocketImpl: FakeWS,
+    onCamera: on => calls.push(on), onState: s => states.push(JSON.parse(JSON.stringify(s))), log: l => logs.push(l), ...opts });
+  ha.start();
+  const ws = socks[0], msg = m => ws.onmessage({ data: JSON.stringify(m) });
+  msg({ type: "auth_required" });
+  msg({ type: "auth_ok" });
+  const statesId = ws.out.find(m => m.type === "get_states").id;
+  msg({ id: statesId, type: "result", success: true, result: [{ entity_id: "sensor.p", state: "5", attributes: {} },
+    ...Object.entries(initial).map(([entity_id, state]) => ({ entity_id, state, attributes: {} }))] });
+  const change = (entity_id, state) => msg({ type: "event", event: { event_type: "state_changed", data: { entity_id, new_state: state && { state, attributes: {} } } } });
+  return { ha, calls, states, logs, change };
+}
+
+const LIGHT = "light.chamber", DOOR = "binary_sensor.door";
+
+test("home assistant: the door opening stops the camera, closing it (light on) allows it", () => {
+  const { ha, calls, states, logs, change } = fakeHA({ cameraSwitch: LIGHT, cameraDoor: DOOR }, { [LIGHT]: "on", [DOOR]: "off" });
+  assert.deepEqual(calls, [true], "light on, door closed: allowed");
+  change(DOOR, "on");
+  assert.equal(calls.at(-1), false, "door open: off");
+  assert.ok(logs.some(l => l.includes(DOOR) && l.includes("camera off")), "logged");
+  change(DOOR, "off");
+  assert.equal(calls.at(-1), true, "door closed again: allowed");
+  change(LIGHT, "off");
+  assert.equal(calls.at(-1), false, "door closed but light off: off");
+  change(DOOR, "on");
+  change(LIGHT, "on");
+  assert.equal(calls.at(-1), false, "light on but door open: off");
+  assert.deepEqual(states, [{ progress: { v: "5" } }], "the door never goes into the public state");
+  ha.close();
+});
+
+test("home assistant: a missing, unknown or unavailable door means off", () => {
+  const a = fakeHA({ cameraSwitch: LIGHT, cameraDoor: DOOR }, { [LIGHT]: "on" });
+  assert.deepEqual(a.calls, [false], "no such door entity: off");
+  assert.ok(a.logs.some(l => l.includes(`no entity ${DOOR}`)));
+  a.change(DOOR, "off");
+  assert.equal(a.calls.at(-1), true);
+  for (const st of ["unknown", "unavailable", null]) {
+    a.change(DOOR, "off");
+    a.change(DOOR, st);
+    assert.equal(a.calls.at(-1), false, `door ${st}: off`);
+  }
+  a.ha.close();
+  const b = fakeHA({ cameraDoor: DOOR }, { [DOOR]: "off" });
+  assert.deepEqual(b.calls, [true], "door only, closed: allowed");
+  b.change(DOOR, "on");
+  assert.deepEqual(b.calls, [true, false]);
+  b.ha.close();
+});
+
+test("home assistant: no door option keeps the switch-only behaviour", () => {
+  const { ha, calls, change } = fakeHA({ cameraSwitch: LIGHT }, { [LIGHT]: "on", [DOOR]: "on" });
+  assert.deepEqual(calls, [true], "door open is ignored without camera_door");
+  change(DOOR, "off");
+  change(DOOR, "on");
+  assert.deepEqual(calls, [true], "door changes don't call onCamera");
+  change(LIGHT, "off");
+  assert.deepEqual(calls, [true, false]);
+  ha.close();
+  const none = fakeHA({}, { [LIGHT]: "on", [DOOR]: "on" });
+  assert.deepEqual(none.calls, [], "neither switch nor door: onCamera never called");
+  none.ha.close();
+});
+
 import { wellKnownUrl, resolveRelay } from "../lib/target.js";
 
 test("ffmpeg args: rtsps turns TLS verification off (printer cert is for its serial), rtsp doesn't", () => {

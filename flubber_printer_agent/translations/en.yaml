@@ -33,6 +33,11 @@ configuration:
     description: >-
       A Home Assistant toggle, e.g. input_boolean.printer_camera: the camera runs only while
       it's on. Leave empty for no switch (camera always allowed).
+  camera_door:
+    name: Camera door
+    description: >-
+      The printer's door, a binary_sensor that's "off" when closed: the camera runs only while
+      the door is closed. Open, missing or unavailable means off. Leave empty for no door check.
   watch_key:
     name: Watch key
     description: >-

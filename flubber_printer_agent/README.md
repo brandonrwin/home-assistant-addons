@@ -9,7 +9,7 @@ Runs on the Home Assistant OS box. It keeps **one outbound WebSocket** to the re
 - **camera**: only between the relay's `start` and `stop`, which happen when someone opens or
   closes the camera on printer.flubber.lol. ffmpeg copies the printer's H.264 as-is (no
   re-encode) into fragmented MP4. With `camera_switch` set, also only while that Home
-  Assistant toggle is on.
+  Assistant toggle is on; with `camera_door` set, also only while the printer's door is closed.
 
 Nothing listens at home and no port is opened. The relay can send only `start`, `stop`,
 `keepalive` and `tick`; anything else is ignored. The camera also stops on its own if the
@@ -68,6 +68,12 @@ within a second), viewers are hung up on, and the page hides its **Watch** butto
 state still shows. Turn it back on and the button comes back. It works from the HA app, a
 dashboard or an automation (e.g. off when nobody's home). If the entity doesn't exist, or
 Home Assistant hasn't said yet, the camera stays off. Leave `camera_switch` empty for no switch.
+
+`camera_door` does the same for the printer's door: set it to the door's binary_sensor (e.g.
+`binary_sensor.x2d_door`, "off" when closed) and the camera runs only while the door is closed,
+and the switch, if any, is on. Opening the door stops a running stream within a second, the same
+way. If the door entity is missing, unknown or unavailable, it counts as open: camera off. Leave
+`camera_door` empty for no door check. Like the switch, the door is never sent to the page.
 
 `camera_url` overrides the printer's address (any ffmpeg input); `test` sends a test pattern,
 for trying the pipeline without the printer.

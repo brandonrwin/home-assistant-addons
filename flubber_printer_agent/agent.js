@@ -3,7 +3,8 @@
 // "start" (someone is watching) and keeps getting "keepalive"; see lib/video.js.
 //
 // Nothing listens here. The only things the relay can ask for are start, stop, keepalive and tick.
-// With camera_switch set, the camera also needs that Home Assistant entity to be "on".
+// With camera_switch set, the camera also needs that Home Assistant entity to be "on"; with
+// camera_door set, it also needs that binary_sensor "off" (the door closed).
 
 import { readFileSync } from "node:fs";
 import { HomeAssistant, parseEntities } from "./lib/ha.js";
@@ -30,8 +31,10 @@ function loadOptions() {
     camera = `rtsps://bblp:${encodeURIComponent(o.access_code)}@${o.printer_ip.trim()}:322/streaming/live/1`;
   const cameraSwitch = o.camera_switch?.trim() || null;
   if (cameraSwitch && !/^[a-z_]+\.[a-z0-9_]+$/.test(cameraSwitch)) throw new Error(`camera_switch: expected an entity id, got "${cameraSwitch}"`);
+  const cameraDoor = o.camera_door?.trim() || null;
+  if (cameraDoor && !/^[a-z_]+\.[a-z0-9_]+$/.test(cameraDoor)) throw new Error(`camera_door: expected an entity id, got "${cameraDoor}"`);
   const watchKey = o.watch_key?.trim() || "";
-  return { relay, target, allowInsecure: !!o.allow_insecure, token: o.token, watchKey, camera, cameraSwitch, entities: parseEntities(o.entities) };
+  return { relay, target, allowInsecure: !!o.allow_insecure, token: o.token, watchKey, camera, cameraSwitch, cameraDoor, entities: parseEntities(o.entities) };
 }
 
 export function main() {
@@ -49,9 +52,9 @@ export function main() {
     return true;
   };
 
-  // No switch: the camera is always allowed. A switch: off until Home Assistant says it's on.
-  // No camera configured: always off, whatever the switch says.
-  let cameraOn = !!opt.camera && !opt.cameraSwitch;
+  // No switch and no door: the camera is always allowed. A switch or a door: off until Home
+  // Assistant says the switch is on and the door closed. No camera configured: always off.
+  let cameraOn = !!opt.camera && !opt.cameraSwitch && !opt.cameraDoor;
   const video = new Video({ url: opt.camera, send, buffered: () => ws?.bufferedAmount ?? 0, log, enabled: cameraOn });
   const onCamera = on => {
     on = on && !!opt.camera;
@@ -141,6 +144,7 @@ export function main() {
     entities: opt.entities,
     onState: queueState,
     cameraSwitch: opt.cameraSwitch,
+    cameraDoor: opt.cameraDoor,
     onCamera,
     log,
   });

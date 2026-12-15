@@ -36,9 +36,14 @@ export class HomeAssistant {
    * onState(snapshot) gets { key: {v, u} } for every watched entity, after each change.
    * cameraSwitch: an entity id (e.g. input_boolean.printer_camera); onCamera(on) gets true when it's
    * "on" and false for anything else, missing included. It stays private: it's not in the state.
+   * cameraDoor: a binary_sensor (e.g. the printer's door), "off" when closed. With it set, the
+   * camera also needs the door closed; anything but "off" (open, missing, unavailable) means off.
+   * onCamera(on) then gets switch on && door closed. It stays private too.
    */
-  constructor({ url, token, entities, onState, cameraSwitch = null, onCamera = () => {}, log = () => {}, WebSocketImpl = globalThis.WebSocket }) {
-    Object.assign(this, { url, token, entities, onState, cameraSwitch, onCamera, log, WebSocketImpl });
+  constructor({ url, token, entities, onState, cameraSwitch = null, cameraDoor = null, onCamera = () => {}, log = () => {}, WebSocketImpl = globalThis.WebSocket }) {
+    Object.assign(this, { url, token, entities, onState, cameraSwitch, cameraDoor, onCamera, log, WebSocketImpl });
+    this.switchOn = false;
+    this.doorClosed = null;  // null: not heard yet
     this.state = {};
     this.retry = 1_000;
     this.closed = false;
@@ -65,22 +70,29 @@ export class HomeAssistant {
         statesId = id;
       } else if (m.type === "result" && m.id === statesId && m.success) {
         const state = {};
-        let sw = null;
+        let sw = null, door = null;
         for (const s of m.result) {
           const e = this.entities.get(s.entity_id);
           if (e) state[e.key] = pick(s, e.attrs);
           if (s.entity_id === this.cameraSwitch) sw = s;
+          if (s.entity_id === this.cameraDoor) door = s;
         }
         if (this.cameraSwitch) {
           if (!sw) this.log(`Home Assistant: no entity ${this.cameraSwitch} (camera_switch): camera off`);
-          this.onCamera(sw?.state === "on");
+          this.switchOn = sw?.state === "on";
         }
+        if (this.cameraDoor) {
+          if (!door) { this.log(`Home Assistant: no entity ${this.cameraDoor} (camera_door): camera off`); this.doorClosed = false; }
+          else this.setDoor(door);
+        }
+        this.emitCamera();
         for (const [eid, { key }] of this.entities) if (!state[key]) this.log(`Home Assistant: no entity ${eid} (for ${key})`);
         this.state = state;
         this.onState(this.state);
       } else if (m.type === "event" && m.event?.event_type === "state_changed") {
         const { entity_id, new_state } = m.event.data;
-        if (this.cameraSwitch && entity_id === this.cameraSwitch) this.onCamera(new_state?.state === "on");
+        if (this.cameraSwitch && entity_id === this.cameraSwitch) { this.switchOn = new_state?.state === "on"; this.emitCamera(); }
+        if (this.cameraDoor && entity_id === this.cameraDoor) { this.setDoor(new_state); this.emitCamera(); }
         const e = this.entities.get(entity_id);
         if (!e) return;
         if (new_state) this.state[e.key] = pick(new_state, e.attrs); else delete this.state[e.key];
@@ -94,6 +106,22 @@ export class HomeAssistant {
       setTimeout(() => this.start(), this.retry);
       this.retry = Math.min(this.retry * 2, 60_000);
     };
+  }
+
+  /** The door's state ("off" is closed; anything else, null included, is open). Logs changes. */
+  setDoor(s) {
+    const closed = s?.state === "off";
+    if (closed !== this.doorClosed) {
+      this.log(closed ? `Home Assistant: ${this.cameraDoor} closed: camera allowed`
+        : `Home Assistant: ${this.cameraDoor} is ${s?.state ?? "missing"} (camera_door): camera off`);
+    }
+    this.doorClosed = closed;
+  }
+
+  /** Tells onCamera whether the camera may run, if there's a switch or a door to ask. */
+  emitCamera() {
+    if (!this.cameraSwitch && !this.cameraDoor) return;
+    this.onCamera((!this.cameraSwitch || this.switchOn) && (!this.cameraDoor || this.doorClosed === true));
   }
 
   close() {
