@@ -1,9 +1,14 @@
 configuration:
-  relay_url:
-    name: Relay URL
+  target:
+    name: Target site
     description: >-
-      The relay's agent WebSocket address. Must start with wss:// (unless "Allow insecure relay"
-      is on). The default is right for printer.flubber.lol.
+      The site this agent feeds, e.g. printer.flubber.lol (a host name or https:// URL). The agent
+      asks the site where its relay is (/.well-known/flubber-printer.json) and connects there.
+  relay_url:
+    name: Relay URL (advanced)
+    description: >-
+      Connect to this relay directly instead of asking the target site. Must start with wss://
+      (unless "Allow insecure relay" is on). Usually left empty.
   token:
     name: Agent token
     description: >-

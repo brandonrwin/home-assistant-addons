@@ -31,6 +31,10 @@ export function ffmpegArgs(url) {
       "-g", "15", ...out];
   }
   const input = /^rtsps?:/.test(url) ? ["-rtsp_transport", "tcp", "-timeout", "10000000"] : [];
+  // The printer's certificate is issued to its serial number by Bambu's own CA, so it never
+  // verifies against an IP address, and ffmpeg can't be given the CA and name for RTSP. Newer
+  // ffmpeg (8+) verifies by default and refuses it: turn that off. The stream stays on the LAN.
+  if (/^rtsps:/.test(url)) input.unshift("-tls_verify", "0");
   return [...quiet, ...input, "-i", url, "-c:v", "copy", ...out];
 }
 

@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { HomeAssistant, parseEntities } from "./lib/ha.js";
 import { Video, redact } from "./lib/video.js";
+import { resolveRelay } from "./lib/target.js";
 
 const STATE_INTERVAL = 1_000;   // at most one state message a second
 const RELAY_SILENCE = 60_000;   // the relay ticks every 20 s; nothing for this long: reconnect
@@ -17,8 +18,11 @@ const log = msg => console.log(`${new Date().toISOString()} ${msg}`);
 function loadOptions() {
   const file = process.env.OPTIONS_FILE || "/data/options.json";
   const o = JSON.parse(readFileSync(file, "utf8"));
-  for (const k of ["relay_url", "token"]) if (!o[k]) throw new Error(`option ${k} is required`);
-  if (!/^wss:\/\//.test(o.relay_url) && !o.allow_insecure) throw new Error("relay_url must start with wss://");
+  if (!o.token) throw new Error("option token is required");
+  // relay_url, if set, overrides the target's lookup.
+  const relay = o.relay_url?.trim() || null;
+  const target = o.target?.trim() || "printer.flubber.lol";
+  if (relay && !/^wss:\/\//.test(relay) && !o.allow_insecure) throw new Error("relay_url must start with wss://");
   // No camera settings: run state-only (the camera stays off and the page hides Watch) rather
   // than refusing to start, so the state works before the access code is known.
   let camera = o.camera_url?.trim() || null;
@@ -26,7 +30,7 @@ function loadOptions() {
     camera = `rtsps://bblp:${encodeURIComponent(o.access_code)}@${o.printer_ip.trim()}:322/streaming/live/1`;
   const cameraSwitch = o.camera_switch?.trim() || null;
   if (cameraSwitch && !/^[a-z_]+\.[a-z0-9_]+$/.test(cameraSwitch)) throw new Error(`camera_switch: expected an entity id, got "${cameraSwitch}"`);
-  return { relay: o.relay_url, token: o.token, camera, cameraSwitch, entities: parseEntities(o.entities) };
+  return { relay, target, allowInsecure: !!o.allow_insecure, token: o.token, camera, cameraSwitch, entities: parseEntities(o.entities) };
 }
 
 export function main() {
@@ -66,9 +70,34 @@ export function main() {
     stateTimer = setTimeout(flushState, Math.max(0, sentAt + STATE_INTERVAL - Date.now()));
   };
 
-  const connect = () => {
-    log(`relay: connecting to ${redact(opt.relay)}`);
-    const sock = new WebSocket(opt.relay);
+  // Where to connect: relay_url, else what the target site names (looked up on every connect, so
+  // the site can move its relay; if the lookup fails, the last relay it named).
+  let known = opt.relay;
+  const relayUrl = async () => {
+    if (opt.relay) return opt.relay;
+    try {
+      const url = await resolveRelay({ target: opt.target, allowInsecure: opt.allowInsecure });
+      if (url !== known) log(`target ${opt.target}: relay is ${redact(url)}`);
+      return (known = url);
+    } catch (err) {
+      if (known) { log(`target ${opt.target}: lookup failed (${err.message}); using ${redact(known)}`); return known; }
+      throw err;
+    }
+  };
+  const retryLater = () => {
+    setTimeout(connect, retry);
+    retry = Math.min(retry * 2, 60_000);
+  };
+
+  const connect = async () => {
+    let url;
+    try { url = await relayUrl(); } catch (err) {
+      log(`target ${opt.target}: ${err.message}; retrying in ${retry / 1000} s`);
+      retryLater();
+      return;
+    }
+    log(`relay: connecting to ${redact(url)}`);
+    const sock = new WebSocket(url);
     sock.binaryType = "arraybuffer";
     ws = sock;
     sock.onopen = () => {

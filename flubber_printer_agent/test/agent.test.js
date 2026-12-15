@@ -192,3 +192,35 @@ test("home assistant: the camera switch is read, missing means off, and stays pr
   assert.deepEqual(states, [{ progress: { v: "5" } }], "the switch never goes into the public state");
   ha.close();
 });
+
+import { wellKnownUrl, resolveRelay } from "../lib/target.js";
+
+test("ffmpeg args: rtsps turns TLS verification off (printer cert is for its serial), rtsp doesn't", () => {
+  const s = ffmpegArgs("rtsps://bblp:x@10.0.0.2:322/streaming/live/1");
+  assert.equal(s[s.indexOf("-tls_verify") + 1], "0");
+  assert.ok(s.indexOf("-tls_verify") < s.indexOf("-i"));
+  assert.ok(!ffmpegArgs("rtsp://10.0.0.2/x").includes("-tls_verify"));
+  assert.ok(!ffmpegArgs("test").includes("-tls_verify"));
+});
+
+test("target: host name or URL → well-known URL; https only unless insecure", () => {
+  const w = "/.well-known/flubber-printer.json";
+  assert.equal(wellKnownUrl("printer.flubber.lol"), `https://printer.flubber.lol${w}`);
+  assert.equal(wellKnownUrl(" https://printer.flubber.lol/some/page "), `https://printer.flubber.lol${w}`);
+  assert.throws(() => wellKnownUrl("http://printer.flubber.lol"), /https/);
+  assert.equal(wellKnownUrl("http://localhost:8080", true), `http://localhost:8080${w}`);
+  assert.throws(() => wellKnownUrl(""), /empty/);
+});
+
+test("target: resolveRelay reads the site's relay, refuses anything but wss://", async () => {
+  const site = body => async url => {
+    assert.equal(url, "https://example.test/.well-known/flubber-printer.json");
+    return { ok: true, status: 200, json: async () => body };
+  };
+  assert.equal(await resolveRelay({ target: "example.test", fetchImpl: site({ relay: "wss://r.test/agent" }) }), "wss://r.test/agent");
+  await assert.rejects(resolveRelay({ target: "example.test", fetchImpl: site({ relay: "ws://r.test/agent" }) }), /wss/);
+  await assert.rejects(resolveRelay({ target: "example.test", fetchImpl: site({}) }), /wss/);
+  assert.equal(await resolveRelay({ target: "example.test", allowInsecure: true, fetchImpl: site({ relay: "ws://r.test/agent" }) }), "ws://r.test/agent");
+  const notFound = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  await assert.rejects(resolveRelay({ target: "example.test", fetchImpl: notFound }), /HTTP 404/);
+});

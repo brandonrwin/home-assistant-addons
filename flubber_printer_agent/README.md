@@ -1,7 +1,7 @@
 # Flubber printer agent (Home Assistant add-on)
 
-Runs on the Home Assistant OS box. It keeps **one outbound WebSocket** to the relay
-(`wss://vps.flubber.lol/printer/agent`) and sends:
+Runs on the Home Assistant OS box. It keeps **one outbound WebSocket** to the relay of its
+**target** site (`target`, default `printer.flubber.lol`) and sends:
 
 - **state**: only the entities listed in the `entities` option, under the public names given
   there, read through HA's own API (the Supervisor proxies it; the HA token never leaves home).
@@ -49,6 +49,14 @@ Home Assistant hasn't said yet, the camera stays off. Leave `camera_switch` empt
 
 `camera_url` overrides the printer's address (any ffmpeg input); `test` sends a test pattern,
 for trying the pipeline without the printer.
+
+## Target
+
+`target` is the site the agent feeds. The agent fetches `https://<target>/.well-known/flubber-printer.json`,
+`{"relay": "wss://…/agent"}`, and connects to that relay (printer.flubber.lol's is
+`wss://vps.flubber.lol/printer/agent`: the site is on Vercel, which can't take WebSockets). It
+looks again on every reconnect, so the site can move its relay; if the lookup fails it uses the last
+relay it got. `relay_url`, if set, skips the lookup and connects there directly.
 
 ## Tests
 
