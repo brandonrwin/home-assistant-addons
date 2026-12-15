@@ -1,0 +1,41 @@
+configuration:
+  relay_url:
+    name: Relay URL
+    description: >-
+      The relay's agent WebSocket address. Must start with wss:// (unless "Allow insecure relay"
+      is on). The default is right for printer.flubber.lol.
+  token:
+    name: Agent token
+    description: >-
+      The agent token the relay's deploy script printed on its first run. Required.
+  printer_ip:
+    name: Printer IP address
+    description: >-
+      The printer's LAN IP, e.g. 192.168.50.81. Shown on the printer under Settings → Network.
+      With the access code, turns on the camera. Leave empty (with the access code) to send
+      the state only, no camera.
+  access_code:
+    name: Printer access code
+    description: >-
+      The printer's LAN access code, on the same Settings → Network screen. Needs LAN Only
+      Liveview turned on. Leave empty to send the state only, no camera.
+  camera_url:
+    name: Camera URL (advanced)
+    description: >-
+      Overrides the camera address built from the IP and access code: any ffmpeg input, or
+      "test" for a test pattern. Usually left empty.
+  camera_switch:
+    name: Camera switch
+    description: >-
+      A Home Assistant toggle, e.g. input_boolean.printer_camera: the camera runs only while
+      it's on. Leave empty for no switch (camera always allowed).
+  entities:
+    name: Published entities
+    description: >-
+      One key=entity_id per line, e.g. progress=sensor.x2d_print_progress. Known keys:
+      progress, stage, remaining, nozzle, bed, chamber, layer, layers. Everything listed here
+      becomes public.
+  allow_insecure:
+    name: Allow insecure relay
+    description: >-
+      Allow a relay URL that isn't wss:// (for testing only). Leave off.

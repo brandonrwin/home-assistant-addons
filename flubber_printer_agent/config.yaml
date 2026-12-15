@@ -1,6 +1,6 @@
 # Home Assistant add-on, installed from this repository (see ../README.md).
 name: Flubber printer agent
-version: "0.2.1"
+version: "0.2.2"
 slug: flubber_printer_agent
 description: Sends the printer's state, and its camera while someone is watching, to printer.flubber.lol
 url: https://github.com/brandonrwin/home-assistant-addons/tree/main/flubber_printer_agent
@@ -31,7 +31,8 @@ options:
 schema:
   relay_url: url
   token: password
-  printer_ip: str?
+  # An IPv4 address, or empty for state only (no camera).
+  printer_ip: 'match(^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$|^$)?'
   access_code: password?
   camera_url: str?
   camera_switch: str?
