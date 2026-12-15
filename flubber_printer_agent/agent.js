@@ -19,11 +19,11 @@ function loadOptions() {
   const o = JSON.parse(readFileSync(file, "utf8"));
   for (const k of ["relay_url", "token"]) if (!o[k]) throw new Error(`option ${k} is required`);
   if (!/^wss:\/\//.test(o.relay_url) && !o.allow_insecure) throw new Error("relay_url must start with wss://");
-  let camera = o.camera_url;
-  if (!camera) {
-    if (!o.printer_ip || !o.access_code) throw new Error("set printer_ip and access_code (or camera_url)");
-    camera = `rtsps://bblp:${encodeURIComponent(o.access_code)}@${o.printer_ip}:322/streaming/live/1`;
-  }
+  // No camera settings: run state-only (the camera stays off and the page hides Watch) rather
+  // than refusing to start, so the state works before the access code is known.
+  let camera = o.camera_url?.trim() || null;
+  if (!camera && o.printer_ip && o.access_code)
+    camera = `rtsps://bblp:${encodeURIComponent(o.access_code)}@${o.printer_ip.trim()}:322/streaming/live/1`;
   const cameraSwitch = o.camera_switch?.trim() || null;
   if (cameraSwitch && !/^[a-z_]+\.[a-z0-9_]+$/.test(cameraSwitch)) throw new Error(`camera_switch: expected an entity id, got "${cameraSwitch}"`);
   return { relay: o.relay_url, token: o.token, camera, cameraSwitch, entities: parseEntities(o.entities) };
@@ -31,6 +31,7 @@ function loadOptions() {
 
 export function main() {
   const opt = loadOptions();
+  if (!opt.camera) log("camera: no printer_ip and access_code (or camera_url) set: state only, camera off");
   let ws = null;
   let lastHeard = 0;
   let retry = 1_000;
@@ -43,9 +44,11 @@ export function main() {
   };
 
   // No switch: the camera is always allowed. A switch: off until Home Assistant says it's on.
-  let cameraOn = !opt.cameraSwitch;
+  // No camera configured: always off, whatever the switch says.
+  let cameraOn = !!opt.camera && !opt.cameraSwitch;
   const video = new Video({ url: opt.camera, send, buffered: () => ws?.bufferedAmount ?? 0, log, enabled: cameraOn });
   const onCamera = on => {
+    on = on && !!opt.camera;
     if (on === cameraOn) return;
     cameraOn = on;
     video.setEnabled(on);

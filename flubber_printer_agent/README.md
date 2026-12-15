@@ -25,7 +25,7 @@ keepalives stop for 30 s or the connection drops, and it won't start more than o
    or two).
 4. **Configuration:**
    - `token`: the agent token the relay's deploy (printer.flubber.lol `relay/scripts/deploy.sh`) printed on its first run.
-   - `printer_ip`, `access_code`: from step 1.
+   - `printer_ip`, `access_code`: from step 1. Leave both empty to send the state only (no camera).
    - `entities`: `key=entity_id`, one per line. Check the ids in Settings → Devices → your
      printer (ha-bambulab names them after the printer, e.g. `sensor.x2d_print_progress`).
      The page knows the keys `progress`, `stage`, `remaining` (minutes), `nozzle`, `bed`,
