@@ -1,0 +1,40 @@
+# Home Assistant add-on, installed from this repository (see ../README.md).
+name: Flubber printer agent
+version: "0.2.0"
+slug: flubber_printer_agent
+description: Sends the printer's state, and its camera while someone is watching, to printer.flubber.lol
+url: https://github.com/brandonrwin/home-assistant-addons/tree/main/flubber_printer_agent
+arch: [aarch64, amd64]
+init: false
+startup: application
+boot: auto
+# Read access to HA's WebSocket API through the Supervisor (SUPERVISOR_TOKEN). No ports: nothing
+# listens; the agent only connects out to the relay.
+homeassistant_api: true
+options:
+  relay_url: wss://vps.flubber.lol/printer/agent
+  token: ""
+  printer_ip: ""
+  access_code: ""
+  # A Home Assistant toggle, e.g. input_boolean.printer_camera: the camera runs only while it's on.
+  # Empty: no switch, the camera is always allowed.
+  camera_switch: ""
+  entities:
+    - progress=sensor.x2d_print_progress
+    - stage=sensor.x2d_current_stage
+    - remaining=sensor.x2d_remaining_time
+    - nozzle=sensor.x2d_nozzle_temperature
+    - bed=sensor.x2d_bed_temperature
+    - chamber=sensor.x2d_chamber_temperature
+    - layer=sensor.x2d_current_layer
+    - layers=sensor.x2d_total_layer_count
+schema:
+  relay_url: url
+  token: password
+  printer_ip: str?
+  access_code: password?
+  camera_url: str?
+  camera_switch: str?
+  entities:
+    - match(^[a-z][a-z0-9_]{0,31}=[a-z_]+\.[a-z0-9_]+$)
+  allow_insecure: bool?
