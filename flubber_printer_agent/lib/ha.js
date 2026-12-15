@@ -2,22 +2,32 @@
 // Only the entities in the add-on's `entities` option are read, under the public key given for
 // each, so nothing else in HA can leak to the relay. The HA token (SUPERVISOR_TOKEN) stays here.
 
-/** "progress=sensor.x2d_print_progress" lines → Map(entity_id → key). */
+// A line may name attributes to send too: "tray=sensor.ams_1_tray_1@color,type,empty". Only
+// those, and only plain values (text, numbers, true/false); lists and objects are left out.
+export const ENTITY_LINE = /^\s*([a-z][a-z0-9_]{0,31})\s*=\s*([a-z_]+\.[a-z0-9_]+)\s*(?:@\s*([a-z_][a-z0-9_]*(?:\s*,\s*[a-z_][a-z0-9_]*){0,7}))?\s*$/;
+
+/** "progress=sensor.x2d_print_progress[@attr,...]" lines → Map(entity_id → { key, attrs }). */
 export function parseEntities(list) {
   const map = new Map();
   for (const line of list || []) {
-    const m = /^\s*([a-z][a-z0-9_]{0,31})\s*=\s*([a-z_]+\.[a-z0-9_]+)\s*$/.exec(line);
-    if (!m) throw new Error(`entities: expected key=entity_id, got "${line}"`);
-    map.set(m[2], m[1]);
+    const m = ENTITY_LINE.exec(line);
+    if (!m) throw new Error(`entities: expected key=entity_id or key=entity_id@attribute,..., got "${line}"`);
+    map.set(m[2], { key: m[1], attrs: m[3] ? m[3].split(",").map(a => a.trim()) : [] });
   }
   return map;
 }
 
-/** One HA state object → what goes public: the value, its unit, nothing else. */
-export function pick(s) {
+/** One HA state object → what goes public: the value, its unit, the attributes asked for. */
+export function pick(s, attrs = []) {
   const out = { v: s.state };
   const u = s.attributes?.unit_of_measurement;
   if (u) out.u = u;
+  const a = {};
+  for (const name of attrs) {
+    const x = s.attributes?.[name];
+    if (typeof x === "string" || typeof x === "boolean" || (typeof x === "number" && Number.isFinite(x))) a[name] = x;
+  }
+  if (Object.keys(a).length) out.a = a;
   return out;
 }
 
@@ -57,23 +67,23 @@ export class HomeAssistant {
         const state = {};
         let sw = null;
         for (const s of m.result) {
-          const key = this.entities.get(s.entity_id);
-          if (key) state[key] = pick(s);
+          const e = this.entities.get(s.entity_id);
+          if (e) state[e.key] = pick(s, e.attrs);
           if (s.entity_id === this.cameraSwitch) sw = s;
         }
         if (this.cameraSwitch) {
           if (!sw) this.log(`Home Assistant: no entity ${this.cameraSwitch} (camera_switch): camera off`);
           this.onCamera(sw?.state === "on");
         }
-        for (const [eid, key] of this.entities) if (!state[key]) this.log(`Home Assistant: no entity ${eid} (for ${key})`);
+        for (const [eid, { key }] of this.entities) if (!state[key]) this.log(`Home Assistant: no entity ${eid} (for ${key})`);
         this.state = state;
         this.onState(this.state);
       } else if (m.type === "event" && m.event?.event_type === "state_changed") {
         const { entity_id, new_state } = m.event.data;
         if (this.cameraSwitch && entity_id === this.cameraSwitch) this.onCamera(new_state?.state === "on");
-        const key = this.entities.get(entity_id);
-        if (!key) return;
-        if (new_state) this.state[key] = pick(new_state); else delete this.state[key];
+        const e = this.entities.get(entity_id);
+        if (!e) return;
+        if (new_state) this.state[e.key] = pick(new_state, e.attrs); else delete this.state[e.key];
         this.onState(this.state);
       }
     };

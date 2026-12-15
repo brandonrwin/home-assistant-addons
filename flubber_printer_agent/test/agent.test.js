@@ -70,11 +70,17 @@ test("redact hides the access code", () => {
 
 test("entities option", () => {
   const m = parseEntities(["progress=sensor.x2d_print_progress", " bed = sensor.x2d_bed_temperature "]);
-  assert.equal(m.get("sensor.x2d_print_progress"), "progress");
-  assert.equal(m.get("sensor.x2d_bed_temperature"), "bed");
+  assert.deepEqual(m.get("sensor.x2d_print_progress"), { key: "progress", attrs: [] });
+  assert.deepEqual(m.get("sensor.x2d_bed_temperature"), { key: "bed", attrs: [] });
+  assert.deepEqual(parseEntities(["tray=sensor.ams_1_tray_1@color, type,empty"]).get("sensor.ams_1_tray_1"), { key: "tray", attrs: ["color", "type", "empty"] });
   assert.throws(() => parseEntities(["Bad=sensor.x"]));
   assert.throws(() => parseEntities(["progress"]));
+  assert.throws(() => parseEntities(["tray=sensor.x@"]));
+  assert.throws(() => parseEntities(["tray=sensor.x@Color"]));
   assert.deepEqual(pick({ state: "42", attributes: { unit_of_measurement: "%", friendly_name: "secret" } }), { v: "42", u: "%" });
+  const tray = { state: "Bambu PLA Matte", attributes: { color: "#FFF144FF", empty: false, remain: -1, cols: ["#FFF144FF"], objects: { a: 1 }, tag_uid: "secret" } };
+  assert.deepEqual(pick(tray, ["color", "empty", "remain", "cols", "objects", "missing"]),
+    { v: "Bambu PLA Matte", a: { color: "#FFF144FF", empty: false, remain: -1 } }, "only the attributes asked for, plain values only");
 });
 
 test("video: start streams the test pattern, stop ends it", async () => {

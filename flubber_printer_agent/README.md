@@ -28,9 +28,23 @@ keepalives stop for 30 s or the connection drops, and it won't start more than o
    - `printer_ip`, `access_code`: from step 1. Leave both empty to send the state only (no camera).
    - `entities`: `key=entity_id`, one per line. Check the ids in Settings → Devices → your
      printer (ha-bambulab names them after the printer, e.g. `sensor.x2d_print_progress`).
-     The page knows the keys `progress`, `stage`, `remaining` (minutes), `nozzle`, `bed`,
-     `chamber`, `layer`, `layers`. Everything listed here becomes public, so leave out anything
-     you wouldn't show (file names, for one).
+     Add `@attribute,...` (up to 8) to send some of an entity's attributes too, e.g. a tray's
+     filament colour: `ams1_tray1=sensor.x2d_ams_1_tray_1@type,color,empty,active`. Only plain
+     values go (text, numbers, true/false). Everything listed here becomes public, so leave out
+     anything you wouldn't show: file names (`task_name`, `gcode_filename`), the printable
+     objects' names, the IP address, the serial number.
+
+     The keys the page knows (the defaults list them all, with their ha-bambulab entities):
+     - the print: `status`, `error`, `stage` (@step,total_steps), `progress`, `remaining`,
+       `elapsed`, `start_time`, `end_time`, `layer`, `layers`, `length`, `speed` (@modifier),
+       `plate`, `objects`, `skipped`
+     - temperatures: `nozzle`, `bed`, `chamber`, each with a `_target`; `nozzle_left`,
+       `nozzle_right` (and `_target`), `active_nozzle`; fans `fan_part`, `fan_aux_left`,
+       `fan_aux_right`, `fan_exhaust`, `fan_heatbreak`; `airduct`
+     - filament: `active_tray`; per AMS unit N: `amsN_status`, `amsN_active`, `amsN_humidity`,
+       `amsN_humidity_index`, `amsN_temp`, `amsN_drying`, `amsN_drying_left`, and
+       `amsN_tray1`…`amsN_tray4` (@type,color,color_name,empty,active,remain); external spools
+       `ext1`, `ext2`
 5. Start it and watch the **Log** tab: `relay: connected` and `Home Assistant: connected`.
 
 ## The watch key
@@ -75,7 +89,8 @@ cd agent && npm test     # needs ffmpeg with libx264
 The relay it connects to is `relay/` in printer.flubber.lol (private), deployed to the VPS. The
 two speak a small protocol over one WebSocket:
 
-- agent → relay: `{"type":"hello","token","camera","watchKey"}` first, then `{"type":"state","state"}`,
+- agent → relay: `{"type":"hello","token","camera","watchKey"}` first, then `{"type":"state","state"}`
+  (state: `{ key: {v, u?, a?} }`, `a` the attributes asked for),
   `{"type":"video","status"}`, `{"type":"camera","on"}`, and binary video: first byte 1 = init
   segment, 2 = media segment, then the fragmented-MP4 bytes.
 - relay → agent: `start`, `stop`, `keepalive` (every 10 s while watched), `tick` (every 20 s).

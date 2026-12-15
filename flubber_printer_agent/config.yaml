@@ -1,6 +1,6 @@
 # Home Assistant add-on, installed from this repository (see ../README.md).
 name: Flubber printer agent
-version: "0.4.0"
+version: "0.5.0"
 slug: flubber_printer_agent
 description: Sends the printer's state, and its camera while someone is watching, to printer.flubber.lol
 url: https://github.com/brandonrwin/home-assistant-addons/tree/main/flubber_printer_agent
@@ -22,15 +22,65 @@ options:
   camera_switch: ""
   # The camera is only for people given printer.flubber.lol/#watch=<this>. Empty: nobody can watch.
   watch_key: ""
+  # key=entity_id, or key=entity_id@attribute,... to send those attributes too. README: the keys.
   entities:
     - progress=sensor.x2d_print_progress
-    - stage=sensor.x2d_current_stage
+    - stage=sensor.x2d_current_stage@step,total_steps
+    - status=sensor.x2d_print_status
+    - error=binary_sensor.x2d_print_error
     - remaining=sensor.x2d_remaining_time
-    - nozzle=sensor.x2d_nozzle_temperature
-    - bed=sensor.x2d_bed_temperature
-    - chamber=sensor.x2d_chamber_temperature
+    - elapsed=sensor.x2d_print_elapsed_time
+    - start_time=sensor.x2d_start_time
+    - end_time=sensor.x2d_end_time
     - layer=sensor.x2d_current_layer
     - layers=sensor.x2d_total_layer_count
+    - length=sensor.x2d_print_length
+    - speed=sensor.x2d_speed_profile@modifier
+    - plate=sensor.x2d_print_bed_type
+    - objects=sensor.x2d_printable_objects
+    - skipped=sensor.x2d_skipped_objects
+    - nozzle=sensor.x2d_nozzle_temperature
+    - nozzle_target=sensor.x2d_nozzle_target_temperature
+    - nozzle_left=sensor.x2d_left_nozzle_temperature
+    - nozzle_left_target=sensor.x2d_left_nozzle_target_temperature
+    - nozzle_right=sensor.x2d_right_nozzle_temperature
+    - nozzle_right_target=sensor.x2d_right_nozzle_target_temperature
+    - active_nozzle=sensor.x2d_active_nozzle
+    - bed=sensor.x2d_bed_temperature
+    - bed_target=sensor.x2d_bed_target_temperature
+    - chamber=sensor.x2d_chamber_temperature
+    - chamber_target=sensor.x2d_chamber_target_temperature
+    - fan_part=sensor.x2d_part_fan_speed
+    - fan_aux_left=sensor.x2d_left_aux_fan_speed
+    - fan_aux_right=sensor.x2d_right_aux_fan_speed
+    - fan_exhaust=sensor.x2d_exhaust_fan_speed
+    - fan_heatbreak=sensor.x2d_heatbreak_fan_speed
+    - airduct=sensor.x2d_airduct_mode
+    - active_tray=sensor.x2d_active_tray
+    - ams1_status=sensor.x2d_ams_1_status
+    - ams1_active=binary_sensor.x2d_ams_1_active
+    - ams1_humidity=sensor.x2d_ams_1_humidity
+    - ams1_humidity_index=sensor.x2d_ams_1_humidity_index
+    - ams1_temp=sensor.x2d_ams_1_temperature
+    - ams1_drying=binary_sensor.x2d_ams_1_drying
+    - ams1_drying_left=sensor.x2d_ams_1_remaining_drying_time
+    - ams1_tray1=sensor.x2d_ams_1_tray_1@type,color,color_name,empty,active,remain
+    - ams1_tray2=sensor.x2d_ams_1_tray_2@type,color,color_name,empty,active,remain
+    - ams1_tray3=sensor.x2d_ams_1_tray_3@type,color,color_name,empty,active,remain
+    - ams1_tray4=sensor.x2d_ams_1_tray_4@type,color,color_name,empty,active,remain
+    - ams2_status=sensor.x2d_ams_2_status
+    - ams2_active=binary_sensor.x2d_ams_2_active
+    - ams2_humidity=sensor.x2d_ams_2_humidity
+    - ams2_humidity_index=sensor.x2d_ams_2_humidity_index
+    - ams2_temp=sensor.x2d_ams_2_temperature
+    - ams2_drying=binary_sensor.x2d_ams_2_drying
+    - ams2_drying_left=sensor.x2d_ams_2_remaining_drying_time
+    - ams2_tray1=sensor.x2d_ams_2_tray_1@type,color,color_name,empty,active,remain
+    - ams2_tray2=sensor.x2d_ams_2_tray_2@type,color,color_name,empty,active,remain
+    - ams2_tray3=sensor.x2d_ams_2_tray_3@type,color,color_name,empty,active,remain
+    - ams2_tray4=sensor.x2d_ams_2_tray_4@type,color,color_name,empty,active,remain
+    - ext1=sensor.x2d_externalspool_external_spool@type,color,color_name,empty,active
+    - ext2=sensor.x2d_externalspool2_external_spool@type,color,color_name,empty,active
 schema:
   target: str
   relay_url: url?
@@ -42,5 +92,5 @@ schema:
   camera_switch: str?
   watch_key: password?
   entities:
-    - match(^[a-z][a-z0-9_]{0,31}=[a-z_]+\.[a-z0-9_]+$)
+    - 'match(^[a-z][a-z0-9_]{0,31}=[a-z_]+\.[a-z0-9_]+(@[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*){0,7})?$)'
   allow_insecure: bool?
