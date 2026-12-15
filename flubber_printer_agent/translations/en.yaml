@@ -11,9 +11,8 @@ configuration:
   printer_ip:
     name: Printer IP address
     description: >-
-      The printer's LAN IP, e.g. 192.168.50.81. Shown on the printer under Settings → Network.
-      With the access code, turns on the camera. Leave empty (with the access code) to send
-      the state only, no camera.
+      The printer's LAN IP, e.g. 192.168.1.50. Shown on the printer under Settings → Network.
+      With the access code, turns on the camera. Leave both empty to send the state only.
   access_code:
     name: Printer access code
     description: >-
