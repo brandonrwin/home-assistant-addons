@@ -33,6 +33,14 @@ keepalives stop for 30 s or the connection drops, and it won't start more than o
      you wouldn't show (file names, for one).
 5. Start it and watch the **Log** tab: `relay: connected` and `Home Assistant: connected`.
 
+## The watch key
+
+The camera is only for people you give the link `https://printer.flubber.lol/#watch=KEY`, where
+KEY is the `watch_key` option. With a wrong or missing key the page shows the printer's state but
+no **Watch** button. Change the key (and restart the add-on) to cut everyone off: anyone watching
+is hung up on, and old links stop working. Leave it empty and nobody can watch. Pick something
+long and random (wrong guesses are limited, but a short key is still guessable).
+
 ## The camera switch
 
 To turn the camera off from Home Assistant without stopping the add-on:
@@ -67,7 +75,7 @@ cd agent && npm test     # needs ffmpeg with libx264
 The relay it connects to is `relay/` in printer.flubber.lol (private), deployed to the VPS. The
 two speak a small protocol over one WebSocket:
 
-- agent → relay: `{"type":"hello","token","camera"}` first, then `{"type":"state","state"}`,
+- agent → relay: `{"type":"hello","token","camera","watchKey"}` first, then `{"type":"state","state"}`,
   `{"type":"video","status"}`, `{"type":"camera","on"}`, and binary video: first byte 1 = init
   segment, 2 = media segment, then the fragmented-MP4 bytes.
 - relay → agent: `start`, `stop`, `keepalive` (every 10 s while watched), `tick` (every 20 s).

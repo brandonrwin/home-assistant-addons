@@ -33,6 +33,12 @@ configuration:
     description: >-
       A Home Assistant toggle, e.g. input_boolean.printer_camera: the camera runs only while
       it's on. Leave empty for no switch (camera always allowed).
+  watch_key:
+    name: Watch key
+    description: >-
+      Who can watch the camera: only people given the link https://printer.flubber.lol/#watch=KEY
+      with this key. A wrong or missing key gets the page without the Watch button. Change it to
+      cut everyone off (people watching are hung up on). Empty: nobody can watch.
   entities:
     name: Published entities
     description: >-

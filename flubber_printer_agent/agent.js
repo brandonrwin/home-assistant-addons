@@ -30,12 +30,14 @@ function loadOptions() {
     camera = `rtsps://bblp:${encodeURIComponent(o.access_code)}@${o.printer_ip.trim()}:322/streaming/live/1`;
   const cameraSwitch = o.camera_switch?.trim() || null;
   if (cameraSwitch && !/^[a-z_]+\.[a-z0-9_]+$/.test(cameraSwitch)) throw new Error(`camera_switch: expected an entity id, got "${cameraSwitch}"`);
-  return { relay, target, allowInsecure: !!o.allow_insecure, token: o.token, camera, cameraSwitch, entities: parseEntities(o.entities) };
+  const watchKey = o.watch_key?.trim() || "";
+  return { relay, target, allowInsecure: !!o.allow_insecure, token: o.token, watchKey, camera, cameraSwitch, entities: parseEntities(o.entities) };
 }
 
 export function main() {
   const opt = loadOptions();
   if (!opt.camera) log("camera: no printer_ip and access_code (or camera_url) set: state only, camera off");
+  else if (!opt.watchKey) log("camera: no watch_key set: nobody can watch");
   let ws = null;
   let lastHeard = 0;
   let retry = 1_000;
@@ -103,7 +105,7 @@ export function main() {
     sock.onopen = () => {
       retry = 1_000;
       lastHeard = Date.now();
-      sock.send(JSON.stringify({ type: "hello", token: opt.token, camera: cameraOn }));
+      sock.send(JSON.stringify({ type: "hello", token: opt.token, camera: cameraOn, watchKey: opt.watchKey }));
       log("relay: connected");
       if (latest) queueState(latest);
     };
